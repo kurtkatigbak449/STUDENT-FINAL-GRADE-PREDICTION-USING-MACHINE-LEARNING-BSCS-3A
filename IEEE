@@ -1,0 +1,452 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{Student Final Grade Prediction Using Machine Learning\\
+{\footnotesize \textsuperscript{}}
+\thanks{Identify applicable funding agency here. If none, delete this.}
+}
+
+\author{\IEEEauthorblockN{1\textsuperscript{st} Atienza, John Paul A.}
+\IEEEauthorblockA{\textit{Data Analyst} \\
+\textit{Muntingpulo, Lipa City, Batangas, Region 4A}\\
+johnpaulatienza77@gmail.com}
+\and\and\and\and\and\and
+\IEEEauthorblockN{2\textsuperscript{nd} Babadilla, Emerjay M.}
+\IEEEauthorblockA{\textit{Machine Learning Engineer} \\
+\textit{Kinalaglagan, Mataasnakahoy, Batangas, Region 4A}\\
+babadillaemerjey@gmail.com}
+\and\and\and\and
+\IEEEauthorblockN{3\textsuperscript{rd} Katigbak, Kurt Russel B.}
+\IEEEauthorblockA{\textit{Data Engineer} \\
+\textit{Bulacnin, Lipa City, Batangas, Region 4A}\\
+katigbakkurt3@gmail.com}
+\and\and\and
+\IEEEauthorblockN{4\textsuperscript{th} Padera, Rainier S.}
+\IEEEauthorblockA{\textit{Project And Documentation} \\
+\textit{San Isidro, Lipa City, Batangas, Region 4A}\\
+rainierpadera3@gmail.com}
+\and
+}
+
+\maketitle
+
+\begin{abstract}
+Predicting academic performance can help institutions identify students who need support early. This study applies supervised and unsupervised machine learning to the Students Grading Dataset, a public Kaggle dataset of 5,000 student records with 23 attributes covering attendance, assessment scores, study habits, and background. Three tasks were examined: classifying the final letter grade (A--F), regressing the Total Score, and clustering students into groups. Five classifiers (Logistic Regression, Random Forest, Decision Tree, k-Nearest Neighbors, and Naive Bayes) were evaluated using an 80/20 stratified split, 5-fold cross validation, and Grid Search. The best grade classifiers reached only about 36--37\% test accuracy, compared with a 29.9\% majority-class baseline, and macro F1 stayed below 0.29. Attendance was the only feature with a clear relationship to Grade. Regression models failed to beat a mean predictor ($R^2 \approx 0$), and clustering showed weak structure (silhouette $\approx$ 0.06). Further checks showed that 80.9\% of the Grade labels disagree with the standard grading scale applied to Total Score, and that the scores show almost no correlation with each other, suggesting the dataset is synthetic or inconsistently labeled. The results indicate that model choice is not the limiting factor; data quality is. We conclude that this dataset is suitable for demonstrating the machine learning workflow but not for reliable grade prediction.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Classification, clustering, data quality, educational data mining, machine learning, Orange, regression, student performance prediction
+\end{IEEEkeywords}
+
+\section{Introduction}
+Educational institutions collect large amounts of data about attendance, assessments, and student background. Educational data mining uses this data to understand and predict student outcomes, with the goal of early support for students at risk [3]. Predicting a final grade from earlier indicators is a common task in this area [4]–[6].
+Problem. Can the final letter grade and the total score of a student be predicted from the other recorded attributes, and do students form natural groups?
+Objectives.
+
+1.  Explore and clean the Students Grading Dataset.
+
+2.  Build and compare classifiers for the Grade (A, B, C, D, F).
+
+3.  Build and compare regressors for Total Score.
+
+4.  Cluster students to look for natural groups.
+
+5.  Evaluate honestly, analyze prediction errors, and plan deployment and maintenance.
+
+Scope and task type. The primary task is multi-class classification (Grade). Regression (Total Score) and clustering are treated as extension components. The study uses one dataset of 5,000 records and does not include data from a real institution's deployment.
+
+\section{RELATED WORK}
+Romero and Ventura reviewed the state of the art in educational data mining and described prediction of student performance as one of its main applications [3]. Kotsiantis et al. applied several machine learning techniques to predict student performance in distance learning [5]. Cortez and Silva used data mining algorithms, including random forests, to predict the performance of secondary school students [4]. Shahiri et al. reviewed data mining techniques for predicting student performance and discussed the attributes most often used, such as grades and demographics [6].
+
+The closest study to this one used the same Kaggle dataset: Pun et al. cleaned the data, applied K-Means and hierarchical clustering, and trained Random Forest, Logistic Regression, XGBoost, and SVM classifiers to predict the letter grade \cite{ref2}. They reported accuracies of only 19--21\% and concluded that the available predictors capture only part of what determines grades \cite{ref2}. Our results are consistent with this finding: all models performed modestly. The dataset itself is cited as \cite{ref1}.
+
+Our results are consistent with this finding: all models performed modestly. The dataset itself is cited as [1].
+, we add a regression task, and we explicitly test whether the Grade labels are consistent with the Total Score.
+
+\section{DATASET AND METHODOLOGY}
+A. Source and License
+The Students Grading Dataset was obtained from Kaggle [1]. It contains 5,000 student records and 23 attributes. [Verify and write the license shown on the Kaggle dataset page, and the date you downloaded it.]
+
+
+
+
+\begin{table}[htbp] B.
+\caption{Data Dictionary of the Students Grading Dataset}
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{|p{2.5cm}|p{1.6cm}|p{3.5cm}|}
+\hline
+\textbf{Attribute} & \textbf{Type} & \textbf{Description} \\
+\hline
+Student ID, First Name, Last Name, Email & Text & Identifiers (treated as meta, not used by models) \\
+\hline
+Gender & Categorical & Male or Female \\
+\hline
+Age & Numeric & 18--24 \\
+\hline
+Department & Categorical & CS, Engineering, Business, Mathematics \\
+\hline
+Attendance (\%) & Numeric & 50--100 \\
+\hline
+Midterm Score, Final Score & Numeric & Exam scores, 40--100 \\
+\hline
+Assignments Avg, Quizzes Avg, Projects Score & Numeric & Averages, about 50--100 \\
+\hline
+Participation Score & Numeric & 0--10 \\
+\hline
+Total Score & Numeric & Overall score, 50--100 \\
+\hline
+Grade & Categorical & Letter grade A--F (classification target) \\
+\hline
+Study Hours per Week & Numeric & 5--30 \\
+\hline
+Extracurricular Activities & Categorical & Yes or No \\
+\hline
+Internet Access at Home & Categorical & Yes or No \\
+\hline
+Parent Education Level & Categorical & High School, Bachelor's, Master's, PhD \\
+\hline
+Family Income Level & Categorical & Low, Medium, High \\
+\hline
+Stress Level (1--10) & Numeric & Self-reported \\
+\hline
+Sleep Hours per Night & Numeric & 4--9 \\
+\hline
+\end{tabular}
+\label{tab:dictionary}
+\end{center}
+\end{table}
+C. Tools
+
+Exploration, the first round of modeling, and clustering were built as an Orange workflow [7]. The 80/20 split, Grid Search, and error analysis were done in Python with scikit-learn [8].
+
+D. ML Life Cycle
+
+[Match these stages to the 10-stage life cycle given in your course.]
+
+1.  Problem definition: predict Grade and Total Score; find student groups.
+
+2.  Data collection: public Kaggle dataset [1].
+
+3.  Data understanding (EDA): distributions, correlations, missing values (Section IV).
+
+4.  Data preparation: imputation, scaling, encoding, identifier removal.
+
+5.  Modeling: five classifiers, four regressors, k-means (Section V).
+
+6.  Tuning: Grid Search with 5-fold cross validation.
+
+7. {Evaluation:} held-out 20\% test set, metrics, error analysis (Section~VI).
+
+8.  Interpretation: feature importance and data quality checks.
+
+9.  Deployment: planned in Section VII.
+
+10.  Monitoring and maintenance: planned in Section VII
+
+\section{Data Preprocessing and EDA}
+
+\begin{figure} [h]
+    \centering
+    \includegraphics[width=0.5\linewidth]{Distribution.png}
+    \caption{Distribution}
+    \label{fig:placeholder}
+\end{figure}
+
+This Orange Distributions chart shows Final Score (about 40 to 100) split by Grade. Grade A has the most students in nearly every bin, B is usually second, and C, D, and F are lower and similar. Every grade appears across the whole score range with a roughly uniform spread, so Final Score alone doesn't determine Grade (or the data may be synthetic).
+
+\begin{figure} [h]
+    \centering
+    \includegraphics[width=0.5\linewidth]{Box Plot.png}
+    \caption{Box Plot}
+    \label{fig:placeholder}
+\end{figure}
+
+This Orange Box Plot shows Attendance split by Grade. Mean attendance rises with grade: D (64.5), F (66.6), and C (67.1) are low and overlap heavily, while B (82.2) and A (86.2) are clearly higher. The ANOVA result (F = 866.18, p < 0.001, N = 5000) confirms the differences are statistically significant, so Attendance is a strong predictor of Grade, unlike Final Score.
+
+\begin{figure} [h]
+    \centering
+    \includegraphics[width=0.5\linewidth]{Scatter Plot.png}
+    \caption{Scatter Plot}
+    \label{fig:placeholder}
+\end{figure}
+
+This Orange Scatter Plot shows Age (18 to 24) against Gender (Female and Male), colored by Grade. Both genders have a similar, even spread across all ages, and the grade colors are mixed throughout with heavy overlap, so neither age nor gender appears to be linked to grade.
+
+\begin{figure} [h]
+    \centering
+    \includegraphics[width=0.5\linewidth]{Correlation.png}
+    \caption{Correlation}
+    \label{fig:placeholder}
+\end{figure}
+
+This Orange Correlations widget (Pearson) ranks variable pairs by correlation strength. The pairs shown have coefficients between about -0.034 and +0.022, which are essentially zero, so these numeric variables (such as Attendance, Final Score, Age, and Study Hours per Week) are practically uncorrelated, consistent with the earlier plots showing no clear relationships.
+
+\begin{figure} [h]
+    \centering
+    \includegraphics[width=0.5\linewidth]{Bar Plot.png}
+    \caption{Bar Plot}
+    \label{fig:placeholder}
+\end{figure}
+
+This Orange Bar Plot shows Quizzes Avg for individual students (only the first 200 of 5000 are displayed), colored by Family Income Level (High, Low, Medium). Quiz averages range mostly from about 50 to 100, and the income colors are mixed throughout with no visible pattern, so family income doesn't appear to affect quiz performance.
+
+\section{Modeling and Tuning}
+
+A. e algorithms were used: Logistic Regression, Random Forest [9], Decision Tree, k-Nearest Neighbors (kNN), and Naive Bayes (Gaussian). The data was split 80/20 with stratificaClassification of GradeClassification of Grade
+FivFivtion on Grade (random seed 42), giving 4,000 training and 1,000 test records. All hyperparameter tuning used 5-fold stratified cross validation on the training set only; the test set was used once for final evaluation. Grid Search optimized accuracy.
+
+\begin{table}[htbp]
+\caption{Hyperparameter Grids and Selected Values}
+\begin{center}
+\begin{tabular}{|l|p{3.6cm}|p{2.4cm}|}
+\hline
+\textbf{Model} & \textbf{Grid} & \textbf{Selected} \\
+\hline
+Logistic Regression & $C \in \{0.01, 0.1, 1, 10\}$ & $C = 0.1$ \\
+\hline
+Random Forest & trees $\in \{100, 300\}$; max depth $\in \{\text{None}, 5, 10\}$ & 300 trees, no depth limit \\
+\hline
+Decision Tree & max depth $\in \{3, 5, 10\}$; min leaf $\in \{1, 10, 30\}$ & depth 3, min leaf 30 \\
+\hline
+kNN & $k \in \{5, 15, 31, 51\}$ & $k = 51$ \\
+\hline
+Naive Bayes & var. smoothing $\in \{10^{-9}, 10^{-6}, 10^{-3}\}$ & $10^{-9}$ \\
+\hline
+\end{tabular}
+\label{tab2}
+\end{center}
+\end{table}
+
+B. Regression of Total Score (extension)
+
+Linear Regression, Random Forest, Decision Tree (depth 5), and kNN (k = 15) were trained on an 80/20 split with Grade removed. In Orange, the same four models were scored with 5-fold cross validation.
+
+C. Clustering (extension)
+
+k-Means was run on the standardized numeric attributes in Orange, with PCA used for 2-D visualization. The number of clusters was compared for k = 2 to 5 using silhouette scores.
+
+\section{Results and Error Analysis}
+
+A.Classification Metrics
+A baseline that always predicts the most common grade (A) reaches 29.9\% accuracy on the test set.
+
+\begin{table}[htbp]
+\caption{Classification Results (5-fold CV on Training Set; Held-out 20\% Test Set)}
+\begin{center}
+\footnotesize
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Model} & \textbf{CV acc.} & \textbf{CV acc.} & \textbf{Test} & \textbf{Test} \\
+ & \textbf{(default)} & \textbf{(tuned)} & \textbf{acc.} & \textbf{macro F1} \\
+\hline
+Logistic Regression & 0.370 & 0.371 & 0.359 & 0.257 \\
+Random Forest & 0.373 & 0.377 & 0.351 & 0.287 \\
+Decision Tree & 0.327 & 0.378 & 0.365 & 0.272 \\
+kNN & 0.324 & 0.365 & 0.366 & 0.275 \\
+Naive Bayes & 0.356 & 0.356 & 0.336 & 0.264 \\
+Majority baseline & -- & -- & 0.299 & -- \\
+\hline
+\end{tabular}
+\label{tab3}
+\end{center}
+\end{table}
+
+B. Feature Importance
+
+In the Random Forest, Attendance (\%) had the highest importance (0.192), about three times that of any other feature (all others around 0.065 or less). This agrees with Table~I
+
+C. Error Analysis
+
+The kNN model (highest test accuracy) was analyzed. It made 634 errors out of 1,000 predictions.
+Table IV. Confusion matrix of kNN on the test set (rows: true grade, columns: predicted)
+True \ Pred
+A
+B
+C
+D
+F
+A
+250
+13
+6
+15
+15
+B
+139
+16
+12
+15
+13
+C
+59
+14
+24
+43
+19
+D
+69
+11
+26
+48
+24
+F
+72
+11
+16
+42
+28
+Key observations:
+
+Key observations:
+
+\begin{enumerate}
+\item \textbf{The model over-predicts A.} Recall for A is 0.84, but recall for B, C, D, and F is only 0.08, 0.15, 0.27, and 0.17. Most B students (139 of 195) are predicted as A, because both grades appear at high attendance.
+
+\item \textbf{Errors are not always near misses.} About half of the errors (49\%) are to an adjacent grade, and 67.9\% of predictions are within one grade of the truth.
+
+\item \textbf{Errors depend on attendance.} The error rate was 33\% for attendance above 90\%, but 59--76\% for attendance between 50\% and 90\%. Students with missing attendance had an error rate of 81\%, compared with 61\% for students with recorded attendance. Imputing a median value for missing attendance therefore likely hurt performance.
+
+\item \textbf{Mid-range grades cannot be separated.} C, D, and F overlap heavily in the 60--85\% attendance range, where no other feature helps.
+\end{enumerate}
+
+\begin{table}[htbp]
+\caption{Regression Results for Total Score}
+\begin{center}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Model} & \textbf{$R^2$} & \textbf{RMSE} & \textbf{MAE} & \textbf{RMSE (CV)} \\
+\hline
+Linear Regression & $-0.002$ & 14.75 & 12.82 & 14.43 \\
+Random Forest & $-0.010$ & 14.81 & 12.81 & 15.26 \\
+Decision Tree & $-0.057$ & 15.15 & 13.09 & 19.06 \\
+kNN & $-0.069$ & 15.23 & 13.14 & 15.82 \\
+\hline
+\end{tabular}%
+}
+\end{center}
+\label{tab5}
+\end{table}
+
+E. Clustering Results
+
+Silhouette scores were 0.063 (k = 2), 0.055 (k = 3), 0.057 (k = 4), and 0.056 (k = 5). All values are close to zero, which means clusters overlap heavily and no natural grouping is supported. This agrees with the finding of Pun et al. that student performance appears to lie on a continuum [2]. [Describe your Orange k-Means and PCA screenshots and the k you chose.]
+
+\section{Deployment and Maintenance Plan}
+
+Because the models are weak, we do not recommend deploying them to make decisions about students. If a model is later trained on better data, the following plan applies.
+Stage 9: Deployment.
+• Package the preprocessing and model together as one pipeline so that imputation and scaling are applied identically in production.
+
+• Serve predictions through a simple web service or a scheduled batch job that scores current students once per term.
+
+• Present predictions as risk indicators with probabilities, shown to advisors, not as final grades.
+
+• Keep a human in the loop for any action affecting a student.
+Stage 10: Monitoring and maintenance.
+
+• Performance monitoring: compare predictions with actual grades at the end of each term; track accuracy, macro F1, and per-class recall.
+
+• Data drift: compare the distribution of inputs (such as attendance, scores, and missing-value rates) with the training data using summary statistics or the Population Stability Index; raise an alert when they shift.
+
+• Label drift: monitor the Grade distribution and the consistency of grades with scores.
+
+• Retraining: retrain every term or when monitoring thresholds are crossed; version the data, code, and models, and keep the previous model for rollback.
+
+• Data quality: reduce missing attendance and fix label inconsistencies at the source.
+
+\section{Discussion}
+
+A. Extension Component Results
+
+Regression and clustering both confirmed the main finding: outside of attendance, the attributes carry almost no information about outcomes. Regression models did no better than predicting the mean, and clustering produced overlapping groups.
+
+B. Why the Results Are Poor
+
+The evidence points to the data rather than the algorithms. Five different classifiers reached similar accuracy; attributes that should matter (midterm, final, projects) have no relationship with Grade or Total Score; and 80.9\% of the labels contradict the standard grading scale. The pattern of uniformly distributed values suggests the dataset may be synthetic or generated with random assignments. This is our inference, not a statement from the dataset's author. [Check the Kaggle page for any description of how the data was created.]
+
+C. Limitations
+
+\subsection{Limitations}
+\begin{itemize}
+\item A single dataset was used, and the label inconsistency could not be resolved because the grading rules that produced Grade are unknown.
+\item Median imputation of attendance (10\% missing) may have hurt accuracy; other approaches (a missing indicator or model-based imputation) were not tested.
+\item Grid Search used small grids and accuracy as the only tuning metric. Test-set differences among top models are within sampling error.
+\item Orange and scikit-learn results come from different splits and settings and are not directly comparable.
+\item Models such as gradient boosting, SVM, and neural networks were not tested.
+\end{itemize}
+
+\subsection{Ethical Considerations and Bias}
+\begin{itemize}
+\item \textbf{Privacy:} the dataset contains names and email addresses. These were excluded from modeling and should be anonymized or removed before sharing.
+\item \textbf{Fairness:} grade distributions are similar for Male and Female students (for example, A: 29.0\% Male and 30.8\% Female) and across parental education levels. Departments differ slightly (A: Engineering 32.3\%, Mathematics 26.6\%). A formal fairness audit was not done. Sensitive attributes such as gender and family income should not be used to decide outcomes for students.
+\item \textbf{Harm from errors:} the model labels most B, C, and F students incorrectly. Using such predictions to restrict opportunities or label students as low performers would be unfair and could create self-fulfilling expectations.
+\item \textbf{Label quality:} a model trained on inconsistent labels learns the inconsistency, not student ability.
+\item \textbf{Transparency:} decisions based on predictions should be explainable to students and reviewable by humans.
+\end{itemize}
+
+\section{Conclusion}
+
+This study built a complete machine learning workflow on the Students Grading Dataset: exploration, preprocessing, five classifiers with an 80/20 split, cross validation, and Grid Search, plus regression and clustering extensions. The best classifiers reached about 36--37\% accuracy on a five-class problem, only modestly above a 29.9\% baseline, and the only informative feature was attendance. Regression and clustering found no usable structure. The main reason is data quality: scores are unrelated to one another and 80.9\% of the grades disagree with the standard grading scale.
+
+Recommendations for future work:
+\begin{enumerate}
+\item Obtain data from a real course where Grade is computed from Total Score with a documented rule.
+\item Reduce missing attendance values and test missing-value indicators.
+\item Evaluate additional models (gradient boosting, SVM) and report confidence intervals.
+\item Conduct a formal fairness audit before any real-world use.
+\item If a good model is built, deploy it as a support tool for advisors with monitoring and scheduled retraining.
+\end{enumerate}
+
+References
+
+[1] M. Elhemaly, "Students Grading Dataset," Kaggle. [Online]. Available: https://www.kaggle.com/datasets/mahmoudelhemaly/students-grading-dataset. [Accessed: Nov. 30, 2026].
+
+[2] A. Pun, B. Olson, and M. Abusaqer, "Predicting student academic performance using machine learning and clustering," in Proc. 57th Midwest Instruction and Computing Symp. (MICS), Apr. 2025.
+
+[3] C. Romero and S. Ventura, "Educational data mining: A review of the state of the art," IEEE Trans. Syst., Man, Cybern. C, Appl. Rev., vol. 40, no. 6, pp. 601–618, Nov. 2010.
+
+[4] P. Cortez and A. Silva, "Using data mining to predict secondary school student performance," in Proc. 5th Future Business Technology Conf. (FUBUTEC), Porto, Portugal, 2008, pp. 5–12.
+
+[5] S. B. Kotsiantis, C. J. Pierrakeas, and P. E. Pintelas, "Predicting students' performance in distance learning using machine learning techniques," Appl. Artif. Intell., vol. 18, no. 5, pp. 411–426, 2004.
+
+[6] A. M. Shahiri, W. Husain, and N. A. Rashid, "A review on predicting student's performance using data mining techniques," Procedia Comput. Sci., vol. 72, pp. 414–422, 2015.
+
+[7] J. Demšar et al., "Orange: Data mining toolbox in Python," J. Mach. Learn. Res., vol. 14, pp. 2349–2353, 2013.
+
+[8] F. Pedregosa et al., "Scikit-learn: Machine learning in Python," J. Mach. Learn. Res., vol. 12, pp. 2825–2830, 2011.
+
+[9] L. Breiman, "Random forests," Mach. Learn., vol. 45, no. 1, pp. 5–32, 2001.
+
+\begin{table}[htbp]
+\caption{Group Members and Contribution}
+\begin{center}
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Member} & \textbf{Contribution} \\
+\hline
+Atienza, John Paul A. & All members contributed to every part of the project. \\
+\hline
+Babadilla, Emerjay M. & All members contributed to every part of the project. \\
+\hline
+Katigbak, Kurt Russel B. & All members contributed to every part of the project. \\
+\hline
+Padera, Rainier S. & All members contributed to every part of the project. \\
+\hline
+
+\end{tabular}
+\label{tab:members}
+\end{center}
+\end{table}
+\end{document}
